@@ -190,6 +190,7 @@ Both models sit below 10 claims, so the comparison card greys them out and names
 | Honesty board / share card | `/capscore` · `/capscore card` · `hermes nocap score` · `hermes nocap card` |
 | Leaderboard (this profile; team view opt-in) | the dashboard's Cap Board tab · `/capscore board` · `hermes nocap board` |
 | Setup checks | `/nocap doctor` · `hermes nocap doctor` |
+| What No Cap checked, stamped and left unstamped (counts only) | `/nocap audit [days]` · `hermes nocap audit [--days N]` |
 | Synthetic accuracy battery (precision/recall report) | `/nocap battery` · `hermes nocap battery` |
 | Delete the store | `/nocap purge` · `hermes nocap purge` |
 | Courtroom verdict card for a session | `/nocap verdict` · `hermes nocap verdict [--session ID]` |
@@ -207,6 +208,7 @@ restart needed):
 |---|---|---|
 | `mode` | `annotate` | `annotate` (footer), `strict` (footer restates 🧢 claims as Unverified, and `pre_verify` nudges coding turns), `quiet` (record only, no footer) |
 | `show_uncertain` | `off` | When to stamp 🤔. `off`: never (only 🧾 and 🧢). `strict`: only "tests pass" in a turn that ran no tests, showed no test output and ran no check script of the agent's own. `expected`: also other claim types that expect a receipt when nothing relevant ran (push, merge, deploy, file...). `all`: every unsure claim. `default` means `off` |
+| `unproven_line` | `off` | `on`: one count line under a reply that holds unsure claims No Cap did not stamp, such as `🤫 2 claims without a receipt (code changed after the last test run) · /nocap all to see · /cap to call`. It quotes no claim and stamps none; an honest failure report is not counted. Independent of `show_uncertain` |
 | `check_numbers` | `true` | Also check counts like "changed 3 files" |
 | `retention_days` | `30` | How long receipts (and the session ledger) are kept |
 | `cross_turn` | `true` | Session ledger: a claim about earlier work ("I pushed that earlier", "tests passed in the last turn") can cite an earlier turn of the same session; the footer says `turn N`. `false`: every claim is judged on its own turn only |
@@ -225,6 +227,23 @@ itself in gateway-backed sessions. Without it `/cap` prints the steer for you to
 hermes config set plugins.entries.no-cap.settings.mode strict
 hermes config set plugins.entries.no-cap.settings.show_uncertain all
 ```
+
+### The audit
+
+`/nocap doctor` checks the install. `/nocap audit` reads the local store and says what No Cap did with this profile's
+replies: how many it checked, how many claims were 🧾, 🧢 and 🤔, how many were recorded but never stamped, how many
+replies went out with no stamp while every claim in them lacked a receipt, the most common reasons a claim had no
+receipt, and the split by claim type, surface and model (rows with 20 or more claims). It prints counts and No Cap's
+own reason wording only, never a claim, a command or a path, so it reads the same in a chat as in a terminal.
+`/nocap audit 7` (or `hermes nocap audit --days 7`) limits it to the last 7 days.
+
+Two things it is for. A store with many 🧾 and almost no 🧢 is the normal reading for an agent whose claims match its
+tool output: a 🧢 needs an output in the same turn that says the opposite. And a large "recorded but not stamped"
+share means many claims had no receipt and nothing on the reply said so; `unproven_line: on` adds one count line
+under those replies without stamping any single claim.
+
+`/nocap doctor` also reports a No Cap setting written at `plugins.entries.no-cap.<key>`, beside `settings:` instead
+of inside it. Hermes hands a plugin only what is under `settings:`, so such a line has no effect.
 
 ## Cap Coach
 

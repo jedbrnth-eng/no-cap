@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from ..evidence import redact
-from ..render import EMOJI, ORDER, claim_text, closer, counts, dedupe
+from ..render import EMOJI, ORDER, UNPROVEN_MARK, claim_text, closer, counts, dedupe
 from ..verdict import CAP, NO_CAP, NO_RECEIPT
 
 logger = logging.getLogger("hermes_plugins.no_cap")
@@ -179,8 +179,12 @@ def one_liner(receipts: List[Dict[str, Any]], rescore: Optional[List[str]] = Non
     parts = [_header(receipts, streak, mode)]
     if rescore:
         parts.append(f"🔁 {len(rescore)} re-scored")
-    if notes:
-        parts.append(f"⚠️ {len(notes)} warning(s): /nocap")
+    quiet = [n for n in notes or [] if n.startswith(UNPROVEN_MARK)]  # the unproven_line count: not a warning
+    warn = [n for n in notes or [] if not n.startswith(UNPROVEN_MARK)]
+    if warn:
+        parts.append(f"⚠️ {len(warn)} warning(s): /nocap")
+    if quiet:
+        parts.append(quiet[0].split(" (", 1)[0].split(" · ", 1)[0])
     if token:
         parts.append(f"receipt #{token}")
     else:

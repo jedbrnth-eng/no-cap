@@ -13,11 +13,11 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from . import card, desktop, doctor, score
+from . import audit, card, desktop, doctor, score
 from .coach import Coach, safe_skill
 from .claims import extract_claims, forged_stamps, stamp_like
 from .evidence import extract, ledger_fact, summary
-from .render import EMOJI, TAG, claim_text, compose, dedupe, footer, receipt_line
+from .render import EMOJI, TAG, UNPROVEN_MARK, claim_text, compose, dedupe, footer, receipt_line
 from .store import Ledger, Store
 from .verdict import CAP, DEFAULT_SHOW_UNCERTAIN, NO_CAP, NO_RECEIPT, judge, level_of, session_evidence, shown
 from .verify import check_artifacts, recheck, session_context, suggestion
@@ -42,6 +42,30 @@ CLI_INJECT_NOTE = doctor.CLI_INJECT_NOTE
 LOCAL_ONLY = ("🔒 That changes No Cap's local data, so it runs only from the local CLI (or `hermes nocap ...` in a "
               "terminal), not from a chat.")
 NONE_ISSUED = "ℹ️ No Cap issued no stamps for this reply."
+ON_WORDS = ("on", "true", "1", "yes")
+# plugin.yaml config_schema keys. Doctor flags one that sits beside `settings:` instead of inside it, where Hermes
+# never hands it to the plugin (tests/test_audit.py ties this tuple to plugin.yaml).
+SETTING_KEYS = ("mode", "show_uncertain", "unproven_line", "retention_days", "board", "board_sources",
+                "board_min_claims", "cross_turn", "verify_artifacts", "check_numbers", "self_verify_http",
+                "discord_buttons", "desktop_chips", "footer_hint", "coach", "obsidian_vault", "obsidian_folder",
+                "obsidian_board", "obsidian_learn")
+
+
+def unproven_note(receipts: List[Dict[str, Any]]) -> Optional[str]:
+    """The opt-in count line for a reply's unstamped unsure claims. It names no claim and stamps none: a count and
+    the most common reason. An honest failure report and a claim No Cap can't parse are not counted."""
+    quiet = [r for r in dedupe(receipts) if r.get("hidden") and r["verdict"] == NO_RECEIPT and r["kind"] != "unchecked"
+             and not ((r.get("claim") or {}).get("fails") and not (r.get("claim") or {}).get("asserts_pass"))]
+    if not quiet:
+        return None
+    whys: Dict[str, int] = {}
+    for r in quiet:
+        w = audit.reason(r.get("why"))
+        whys[w] = whys.get(w, 0) + 1
+    top = max(whys, key=lambda w: whys[w])
+    n = len(quiet)
+    return (f"{UNPROVEN_MARK} {n} claim{'s' if n != 1 else ''} without a receipt ({top}"
+            + (", …" if len(whys) > 1 else "") + ") · /nocap all to see · /cap to call")
 # The /cap steer and the strict pre_verify message go to the model with user authority (judge review S3). Evidence is
 # rebuilt from parsed counts only, never from an output line, and the agent's own claim is quoted as data: brackets,
 # angle brackets, quotes, backticks, arrows and newlines are stripped, and it is capped.
@@ -255,6 +279,40 @@ class Engine:
     def show_uncertain(self) -> str:
         return level_of(self.setting("show_uncertain", DEFAULT_SHOW_UNCERTAIN))
 
+    def unproven_line(self) -> bool:
+        return str(self.setting("unproven_line", "off") or "off").strip().lower() in ON_WORDS
+
+    def audit_report(self, raw_args: str = "") -> str:
+        """/nocap audit [DAYS]: counts from the local store (nocap/audit.py). No claim text, so any surface may ask."""
+        words = (raw_args or "").split()
+        days = next((int(w) for w in words if w.isdigit() and 0 < int(w) <= 3650), None)
+        return audit.text(audit.build(self.store.records(), days=days), show_uncertain=self.show_uncertain(),
+                          unproven_line=self.unproven_line(), mode=self.mode())
+
+    def _stray_settings(self) -> List[Tuple[str, bool]]:
+        """Doctor: a No Cap setting written beside `settings:` (plugins.entries.no-cap.<key>) and not in effect."""
+        try:
+            entry = self.entry() or {}
+        except Exception:
+            return []
+        inside = entry.get("settings") if isinstance(entry.get("settings"), dict) else {}
+        out: List[Tuple[str, bool]] = []
+        for key in SETTING_KEYS:
+            if key not in entry or key in inside:
+                continue
+            want = entry.get(key)
+            if not isinstance(want, (str, bool, int)):
+                continue
+            missing = object()
+            got = self.setting(key, missing)
+            if got is not missing and str(got).strip().lower() == str(want).strip().lower():
+                continue  # this Hermes does hand it over: in effect, nothing to report
+            shown_ = str(want).lower() if isinstance(want, bool) else _clean(want, 40)
+            out.append((f"⚠️ `{key}` is set at plugins.entries.no-cap.{key}, beside `settings:` instead of inside "
+                        f"it, so it is not in effect. Move it: `hermes config set "
+                        f"plugins.entries.no-cap.settings.{key} {shown_}` and remove the stray line.", True))
+        return out
+
     def on_reply(self, response_text: str = "", session_id: str = "", turn_id: str = "", model: str = "",
                  platform: str = "", **_: Any) -> Optional[str]:
         session_id, turn_id = session_id or "", turn_id or ""
@@ -313,6 +371,10 @@ class Engine:
             notes = [NONE_ISSUED]
         notes = self.coach.add_tip(notes, receipts)
         mode = self.mode()
+        if mode != "quiet" and self.unproven_line():
+            line = unproven_note(receipts)
+            if line:
+                notes = list(notes or []) + [line]
         if planted or (mode != "quiet" and (visible or rescore or notes)):
             # No Cap rewrites this turn, so Hermes drops any other plugin's rewrite: compose Skim's highlighting into
             # the body first (claims above were judged on the unhighlighted text; the footer is rendered as always).
@@ -519,7 +581,7 @@ class Engine:
     def doctor_report(self) -> Tuple[str, int]:
         return doctor.check(Path(self.home()), self.mode(), self.entry() or {}, self.store.path, self.store.records(),
                             self.enabled, show_uncertain=self.show_uncertain(), desktop_line=self._desktop_line(),
-                            extra=[self.obsidian.doctor_line()])
+                            extra=self._stray_settings() + [self.obsidian.doctor_line()])
 
     def _desktop_chip(self, on_desktop: bool, visible: List[Dict[str, Any]], session_id: str,
                       turn_id: str) -> Optional[str]:
@@ -564,9 +626,11 @@ class Engine:
             return f"🧹 Removed {n} receipt record(s) and the scorecard from {self.data_dir()}."
         if arg == "doctor":
             return self.doctor_report()[0]
+        if arg.split()[:1] == ["audit"]:
+            return self.audit_report(arg[len("audit"):])
         if arg in ("help", "?"):
             return ("/nocap → receipts for the last reply · /nocap all → every receipt line · /nocap battery → the "
-                    "synthetic accuracy battery · /nocap purge → delete the local store · /nocap doctor → setup checks · /cap → make the agent prove it · /capscore [card] → honesty leaderboard")
+                    "synthetic accuracy battery · /nocap purge → delete the local store · /nocap doctor → setup checks · /nocap audit [days] → what No Cap checked, stamped and left unstamped · /cap → make the agent prove it · /capscore [card] → honesty leaderboard")
         # Judge review S2: only the CLI (the owner) falls back to the newest receipts of any session; a chat sees its own
         last = self.store.last(session_id) if session_id else None
         if local and not last:
