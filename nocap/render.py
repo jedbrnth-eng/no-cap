@@ -10,6 +10,7 @@ TAG = {NO_CAP: "🧾 NO CAP", CAP: "🧢 CAP", NO_RECEIPT: "🤔 NO RECEIPT"}
 EMOJI = {NO_CAP: "🧾", CAP: "🧢", NO_RECEIPT: "🤔"}
 ORDER = {CAP: 0, NO_RECEIPT: 1, NO_CAP: 2}
 MAX_LINES = 6
+UNPROVEN_MARK = "🤫"  # head of the unproven_line count note (engine.unproven_note); not a warning
 
 
 def _short(s: str, n: int) -> str:

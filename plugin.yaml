@@ -21,6 +21,10 @@ config_schema:
     type: str
     default: "off"
     description: "When to stamp 🤔 NO RECEIPT. off (default): never, only 🧾 and 🧢 are stamped (visible 🤔 had no reliable blind precision yet). strict: only 'tests pass' in a turn that ran no tests, showed no test output and ran no check script. expected: also other claim types that expect a receipt when nothing relevant ran (push, merge, deploy, file...). all: every unsure claim. Unstamped claims are still recorded: /nocap all and /cap see them."
+  unproven_line:
+    type: str
+    default: "off"
+    description: "off (default) | on. One count line under a reply that holds unsure claims No Cap did not stamp: '🤫 2 claims without a receipt (code changed after the last test run) · /nocap all to see · /cap to call'. It names no claim and stamps none, so a reply whose claims all lack a receipt no longer goes out with no sign of it. Honest failure reports are not counted. Independent of show_uncertain (which stamps each 🤔)."
   retention_days:
     type: int
     default: 30

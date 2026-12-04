@@ -6,6 +6,24 @@ Versions follow `plugin.yaml`. Entries are the merged pull requests to
 
 ## 0.3.2 (unreleased)
 
+- `/nocap audit [days]` and `hermes nocap audit [--days N]`: what No Cap did with this profile's replies, from the
+  local store. Replies checked, claims by verdict, how many were recorded but never stamped, how many replies went
+  out with no stamp while every claim in them lacked a receipt, the top reasons a claim had no receipt, and the
+  split by claim type, surface and model (rows with 20+ claims). Counts and No Cap's own reason wording only: no
+  claim text, command or path, so a chat may ask for it. Why: on a real 27-day store (1,809 replies, 3,532 claims)
+  the verdicts were 2,116 🧾, 1 🧢 and 1,415 🤔, and at the default `show_uncertain: off` none of the 🤔 were
+  visible; 241 replies held only unproven claims and went out bare. Nothing on any surface said so. Code:
+  `nocap/audit.py`. Tests: `tests/test_audit.py`.
+- `unproven_line` (new setting, `off` by default): `on` adds one count line under a reply that holds unstamped
+  unsure claims, `🤫 2 claims without a receipt (<most common reason>) · /nocap all to see · /cap to call`. It quotes
+  no claim and stamps none, so the precision of 🧾 and 🧢 is untouched; an honest failure report and an unparsed
+  non-English claim are not counted; quiet mode adds nothing. Off by default because on that same store it would
+  have been added to 612 of 1,809 replies. On Discord the one-line summary shows the count and does not call it a
+  warning.
+- Doctor: a No Cap setting written at `plugins.entries.no-cap.<key>`, beside `settings:` instead of inside it, is
+  reported as a problem with the command that moves it, unless Hermes did hand that value to the plugin. Found on a
+  real install: `discord_buttons: true` sat beside `settings:`.
+
 - Wrong verdicts on URL claims ("https://x is live", "returns 200"), found with an 83-case transcript corpus
   (`tests/test_transcript_corpus.py`): 12 of its 13 wrong stamps were here. A claim was judged on any call that merely contained the URL. A `write_file` that
   put the URL in a README, a `read_file`, a `patch` or a search result stamped it 🧾 "<tool> fetched it"; a failed

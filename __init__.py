@@ -156,7 +156,7 @@ def register(ctx: Any) -> None:
                                      "/cap coach: what this agent caps on and approved fixes")
     ctx.register_command("capscore", handler=command(engine.capscore, wants_platform=True), args_hint="[card|board]",
                          description="Cap Score: which model caps most, streaks, shareable scorecard; board = Cap Board (this profile)")
-    ctx.register_command("nocap", handler=command(engine.nocap), args_hint="[all|battery|doctor|purge|help]",
+    ctx.register_command("nocap", handler=command(engine.nocap), args_hint="[all|audit|battery|doctor|purge|help]",
                          description="No Cap receipts for the last reply, and store admin")
 
     # Showpieces (verdict card, A/B card, Lie Ladder): /capscore and /nocap are registered again with wrappers that
@@ -191,7 +191,7 @@ def register(ctx: Any) -> None:
                          description="Cap Score: which model caps most, streaks, shareable scorecard; board = Cap Board "
                                      "(this profile); compare A B = honesty A/B card")
     ctx.register_command("nocap", handler=command(nocap, wants_platform=True),
-                         args_hint="[all|verdict|battery|doctor|purge|demo ladder|help]",
+                         args_hint="[all|audit|verdict|battery|doctor|purge|demo ladder|help]",
                          description="No Cap receipts for the last reply, the session verdict card, and store admin")
 
     def setup(subparser: Any) -> None:
@@ -219,6 +219,8 @@ def register(ctx: Any) -> None:
         subs.add_parser("purge", help="Delete the local receipt store")
         subs.add_parser("path", help="Print where receipts are stored")
         subs.add_parser("doctor", help="Setup checks: reply-transform conflicts, /cap injection, store")
+        au = subs.add_parser("audit", help="What No Cap checked, stamped and left unstamped (counts from the local store)")
+        au.add_argument("--days", type=int, default=0, help="only the last N days (default: the whole store)")
         coach = subs.add_parser("coach", help="Cap Coach: status | scan | show ID | approve ID [rule|skill|memory] "
                                               "[--apply] | revert ID | dismiss ID | rules")
         coach.add_argument("coach_args", nargs=argparse.REMAINDER)
@@ -241,6 +243,9 @@ def register(ctx: Any) -> None:
             print(engine.capscore("board", platform="cli"))
         elif sub == "purge":
             print(engine.nocap("purge"))
+        elif sub == "audit":
+            days = getattr(args, "days", 0) or 0
+            print(engine.audit_report(str(days) if days > 0 else ""))
         elif sub == "doctor":
             text, problems = engine.doctor_report()
             print(text)

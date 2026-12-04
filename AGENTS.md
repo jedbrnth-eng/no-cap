@@ -30,6 +30,7 @@ Run from the repo root. Python 3.11 or 3.12 (CI matrix).
 - `nocap/verdict.py`: matches claims to the ledger. `nocap/engine.py`: per-turn kernel.
 - `nocap/tamper.py`: suite-tampering detection (skips, deleted tests, runner filters).
 - `nocap/store.py`: local receipt store (one JSON line per checked reply).
+- `nocap/audit.py`: `/nocap audit`, store-wide counts. It prints counts and fixed reason strings, never claim text.
 - `dashboard/plugin_api.py`: Cap Board backend. `desktop/plugin.js`: Desktop receipt chips.
 - `eval/`: evaluation method and data. `docs/`: user guide and feature docs.
 
@@ -45,5 +46,8 @@ Run from the repo root. Python 3.11 or 3.12 (CI matrix).
 - Runtime code stays stdlib only, with no network calls. Why: it is a core promise in the README.
 - Tests use synthetic text, never real transcripts; no home paths or real emails in tracked files.
   Why: public repo; CI runs `scripts/check_personal_data.py` and gitleaks.
+
+- A new setting goes in `plugin.yaml` and in `SETTING_KEYS` (`nocap/engine.py`); `tests/test_audit.py` compares them.
+- Visible 🤔 stays opt-in: blind evals had it wrong 0/12 and 0/6 (`nocap/verdict.py`). Count lines, not new stamps.
 
 Learned something durable about this repo? Add one line here in your PR.
